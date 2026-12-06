@@ -1,12 +1,11 @@
-# Cloudflare and Hetzner Cheatsheet (Senior DevOps)
+# Cloudflare Cheatsheet (Senior DevOps)
 
-This sheet explains how to use Cloudflare as the edge in front of production traffic. It also explains how to use Hetzner as a low-cost compute provider next to Amazon Web Services (AWS). It is for interview preparation for a Senior DevOps role. Each section starts with a short explanation, then gives the details. Prices and limits change often, so check the vendor documentation before you quote a number. Terms are explained in the glossary at the end.
+This sheet explains how to use Cloudflare as the edge in front of production traffic. It covers Domain Name System (DNS), Transport Layer Security (TLS), caching, security, load balancing, Tunnel, Zero Trust, Workers, R2 and Terraform. It is for interview preparation for a Senior DevOps role. Each section starts with a short explanation, then gives the details. Prices and limits change often, so check the vendor documentation before you quote a number. Terms are explained in the glossary at the end.
 
 ---
 
 ## Table of Contents
 
-**Part A: Cloudflare**
 1. [How the Cloudflare Proxy Works](#1-how-the-cloudflare-proxy-works)
 2. [DNS](#2-dns)
 3. [SSL/TLS Modes and Origin Security](#3-ssltls-modes-and-origin-security)
@@ -16,25 +15,11 @@ This sheet explains how to use Cloudflare as the edge in front of production tra
 7. [Cloudflare Tunnel](#7-cloudflare-tunnel)
 8. [Zero Trust, Workers, R2](#8-zero-trust-workers-r2)
 9. [Terraform for Cloudflare](#9-terraform-for-cloudflare)
-
-**Part B: Hetzner**
-
-10. [Hetzner Products](#10-hetzner-products)
-11. [Hetzner Networking and Storage](#11-hetzner-networking-and-storage)
-12. [Kubernetes on Hetzner](#12-kubernetes-on-hetzner)
-13. [Terraform for Hetzner](#13-terraform-for-hetzner)
-14. [Connecting Hetzner and AWS](#14-connecting-hetzner-and-aws)
-15. [Uses and Risks of Hetzner](#15-uses-and-risks-of-hetzner)
-
-**Part C: Troubleshooting and Interview**
-
-16. [Troubleshooting: Cloudflare 5xx Errors](#16-troubleshooting-cloudflare-5xx-errors)
-17. [Interview Questions](#17-interview-questions)
-18. [Glossary](#18-glossary)
+10. [Troubleshooting: Cloudflare 5xx Errors](#10-troubleshooting-cloudflare-5xx-errors)
+11. [Interview Questions](#11-interview-questions)
+12. [Glossary](#12-glossary)
 
 ---
-
-# Part A: Cloudflare
 
 ## 1. How the Cloudflare Proxy Works
 
@@ -66,7 +51,7 @@ Cloudflare DNS is an authoritative DNS service with fast global propagation. The
 | TTL | Auto (fixed by Cloudflare) | You set it |
 | Use for | Web apps, APIs | Mail (MX targets), SSH, virtual private network (VPN), non-HTTP services, Automatic Certificate Management Environment (ACME) DNS checks |
 
-- **CNAME flattening**: the DNS standard does not allow a CNAME at the zone apex (`example.com`). Cloudflare resolves the CNAME target and returns A/AAAA records instead. This lets you point the apex at a load balancer hostname (for example an AWS Application Load Balancer (ALB)).
+- **CNAME flattening**: the DNS standard does not allow a CNAME at the zone apex (`example.com`). Cloudflare resolves the CNAME target and returns A/AAAA records instead. This lets you point the apex at a load balancer hostname (for example an Amazon Web Services (AWS) Application Load Balancer (ALB)).
 - **Partial (CNAME) setup**: your DNS stays at another provider. You point single hostnames at Cloudflare with CNAMEs. Only some plans support it.
 - **DNSSEC**: turn it on in Cloudflare, then add the Delegation Signer (DS) record at the registrar.
 - Any DNS-only record that points at the same origin IP leaks the origin. Check `mail.`, `ftp.`, `direct.` and old records.
@@ -207,7 +192,7 @@ Cloudflare Load Balancing distributes traffic between origin pools and removes u
 ### Building blocks
 | Object | Meaning |
 |---|---|
-| **Monitor** | A health check: HTTP(S) or TCP, path, expected status code and body, interval, retries |
+| **Monitor** | A health check: HTTP(S) or Transmission Control Protocol (TCP), path, expected status code and body, interval, retries |
 | **Pool** | A group of origins (for example "aws-eu" with an ALB, "hetzner-fsn" with two servers). Has a health threshold. |
 | **Load balancer** | A hostname that sends traffic to pools by a steering policy. Has a fallback pool. |
 | **Health check regions** | Cloudflare checks from several regions. A pool is unhealthy when most regions see it fail. |
@@ -223,6 +208,8 @@ Cloudflare Load Balancing distributes traffic between origin pools and removes u
 | **Least outstanding requests / least connections** | Send traffic to the least busy pool or origin |
 
 ### AWS + Hetzner failover design
+This example uses AWS and Hetzner as the two origins. The same design works for any two clouds. Hetzner details are in [hetzner-cheatsheet.md](hetzner-cheatsheet.md).
+
 - Pool 1: AWS (ALB in front of Elastic Kubernetes Service (EKS)). Pool 2: Hetzner (load balancer or servers). Use failover steering, or weighted steering for active-active.
 - Use a deep health check path (`/healthz` that checks critical dependencies). A shallow check misses a broken database.
 - Turn on **session affinity** only if the app needs it. It slows failover for existing users.
@@ -341,200 +328,9 @@ resource "cloudflare_zone_setting" "ssl" {
 
 ---
 
-# Part B: Hetzner
-
-## 10. Hetzner Products
-
-Hetzner is a German hosting provider with low prices for compute and traffic. It has two main product lines: Hetzner Cloud (virtual machines) and dedicated servers (managed in the Robot console).
-
-| | Hetzner Cloud | Dedicated servers (Robot) |
-|---|---|---|
-| What | Virtual machines (shared or dedicated vCPU, x86 or ARM) | Physical servers (AMD/Intel, graphics processing unit (GPU) models, large disks) |
-| Billing | Hourly, with a monthly cap | Monthly, some with a setup fee. Server auction for used servers. |
-| Provisioning | Seconds, by API, CLI (`hcloud`) or Terraform | Minutes to hours. Install with `installimage` from the rescue system. |
-| Locations | Falkenstein (`fsn1`), Nuremberg (`nbg1`), Helsinki (`hel1`), Ashburn (`ash`), Hillsboro (`hil`), Singapore (`sin`) | Germany and Finland only |
-| Network | Private networks, Cloud firewalls, Cloud load balancers | vSwitch (virtual LAN, VLAN), can connect to Cloud networks |
-| Good for | Elastic workloads, Kubernetes nodes, Continuous Integration (CI) runners | Steady heavy load: databases, batch, GPU, storage |
-
-- Server type names change over time. List the current ones with `hcloud server-type list`.
-- Each Cloud location has one data center. There are no Availability Zones (AZs) like in AWS. Use several locations for high availability.
-- Locations belong to network zones: `eu-central` (fsn1, nbg1, hel1), `us-east` (ash), `us-west` (hil), `ap-southeast` (sin).
-- Included traffic per server is large in the EU and differs by location. Check the current numbers on the price page.
-- Hetzner also offers S3-compatible Object Storage in some EU locations.
-
 ---
 
-## 11. Hetzner Networking and Storage
-
-Hetzner Cloud gives the basic building blocks of a cloud network. There are fewer features than in AWS, so you build more yourself.
-
-| Feature | Details |
-|---|---|
-| **Private networks** | An IP range (for example `10.0.0.0/16`) with subnets in one network zone. Servers, load balancers and vSwitch (dedicated servers) can join. Custom routes are possible. |
-| **Firewalls** | Stateful, free, inbound and outbound rules. Apply them to servers directly or by label selector. They filter public interfaces, not private network traffic. |
-| **Load balancers** | L4 (TCP) and L7 (HTTP/HTTPS with managed certificates). Targets: servers, label selectors, IPs. Health checks. Can use the private network to reach targets. |
-| **Volumes** | Block storage attached to one server in the same location. Resize online. |
-| **Snapshots** | Manual full image of a server. Billed per GB. Use them as images for new servers. |
-| **Backups** | Automatic daily backups with a fixed number of slots. Billed as a percentage of the server price. Not application-consistent. |
-| **Primary IPs** | The public IPv4/IPv6 of a server. You can keep them when you delete the server. |
-| **Floating IPs** | Extra IPs that you move between servers in the same network zone. Use for failover (with keepalived or a script). The operating system (OS) must configure the IP. |
-
-- Hetzner Cloud has no managed NAT gateway. Give servers a public IP, or run your own NAT server and add a route in the private network.
-- Backups are not a database backup strategy. Use `pg_dump` / write-ahead log (WAL) archiving to object storage.
-- Dedicated servers have no API firewall like Cloud firewalls. Use the Robot firewall (stateless) plus a host firewall (nftables).
-
----
-
-## 12. Kubernetes on Hetzner
-
-Hetzner has no native managed Kubernetes product (as of late 2026; check before the interview). You run Kubernetes yourself or use a third-party control plane. Two official components connect Kubernetes to Hetzner Cloud.
-
-### Official integrations
-| Component | What it does |
-|---|---|
-| **hcloud-cloud-controller-manager (CCM)** | Creates Hetzner load balancers for `Service type: LoadBalancer`. Sets node addresses and removes deleted nodes. Configures routes in the private network. |
-| **hcloud-csi-driver (CSI)** | Creates and attaches Hetzner volumes for PersistentVolumeClaims (PVCs) |
-
-- Set CCM options with Service annotations, for example `load-balancer.hetzner.cloud/location: fsn1` and `load-balancer.hetzner.cloud/use-private-ip: "true"`.
-
-### Options to run a cluster
-| Option | Notes |
-|---|---|
-| **k3s** | Light Kubernetes distribution. Simple. Good for small and medium clusters. |
-| **hetzner-k3s** | CLI tool that creates k3s clusters on Hetzner Cloud with CCM, CSI and autoscaler |
-| **kube-hetzner** | Terraform module: k3s on openSUSE MicroOS, automatic upgrades |
-| **Talos Linux** | Immutable, API-managed OS only for Kubernetes. No SSH. Strong security. |
-| **KubeOne** | Kubermatic tool for cluster lifecycle (create, upgrade) on many providers |
-| **Cluster API (CAPH)** | Cluster API provider for Hetzner. Declarative clusters, managed from another cluster. |
-| **Third-party managed** | Services that run the control plane for you on your Hetzner account (for example Cloudfleet, Syself, Edka) |
-
-- Cluster Autoscaler has a Hetzner provider. It adds and removes Cloud servers.
-- You own etcd backups, upgrades, certificates and the control plane availability.
-- Volumes are local to one location. A pod with a volume cannot move to another location.
-
----
-
-## 13. Terraform for Hetzner
-
-The `hetznercloud/hcloud` provider manages Cloud resources. Dedicated servers (Robot) need other tools or a community provider.
-
-```hcl
-terraform {
-  required_providers {
-    hcloud = {
-      source  = "hetznercloud/hcloud"
-      version = ">= 1.45"
-    }
-  }
-}
-
-provider "hcloud" {
-  token = var.hcloud_token
-}
-
-resource "hcloud_network" "main" {
-  name     = "main"
-  ip_range = "10.0.0.0/16"
-}
-
-resource "hcloud_network_subnet" "nodes" {
-  network_id   = hcloud_network.main.id
-  type         = "cloud"
-  network_zone = "eu-central"
-  ip_range     = "10.0.1.0/24"
-}
-
-resource "hcloud_firewall" "runner" {
-  name = "runner"
-  rule {
-    direction  = "in"
-    protocol   = "tcp"
-    port       = "22"
-    source_ips = [var.admin_cidr]
-  }
-}
-
-resource "hcloud_server" "runner" {
-  count        = 2
-  name         = "ci-runner-${count.index}"
-  image        = "ubuntu-24.04"
-  server_type  = var.server_type # check `hcloud server-type list`
-  location     = "fsn1"
-  ssh_keys     = [var.ssh_key_name]
-  firewall_ids = [hcloud_firewall.runner.id]
-  labels       = { role = "ci-runner", team = "platform" }
-
-  network {
-    network_id = hcloud_network.main.id
-  }
-
-  depends_on = [hcloud_network_subnet.nodes]
-}
-```
-
-- `depends_on` on the subnet is needed. Without it, the server can be created before the subnet exists.
-- Put `labels` on all resources. Firewalls and load balancers can select servers by label.
-- Store state in a remote backend (for example S3 or Google Cloud Storage (GCS)). Hetzner Object Storage also works as an S3 backend.
-
----
-
-## 14. Connecting Hetzner and AWS
-
-Traffic between Hetzner and AWS goes over the public internet. Encrypt it and control the routes. Remember that AWS charges egress for data that leaves AWS.
-
-| Option | How it works | Good for |
-|---|---|---|
-| **AWS Site-to-Site VPN** | Internet Protocol Security (IPsec) tunnels from a Virtual Private Gateway or Transit Gateway to a VPN server on Hetzner (strongSwan, VyOS) | Managed AWS side, BGP routing, two tunnels for redundancy |
-| **WireGuard** | Simple, fast VPN. Gateway VMs in both clouds, or a mesh between nodes. | Low cost, high throughput, full control |
-| **Tailscale / Headscale** | WireGuard mesh with identity and key management. Subnet routers expose Virtual Private Cloud (VPC) and Hetzner ranges. | Fast setup, admin access, small teams |
-| **Cloudflare Tunnel / Magic WAN** | Connect services through Cloudflare | HTTP services, Zero Trust access |
-
-### Design rules
-- Plan IP ranges without overlap (for example AWS `10.10.0.0/16`, Hetzner `10.20.0.0/16`).
-- Run two VPN gateways on each side. A single gateway is a single point of failure.
-- On AWS, disable the source/destination check on the Elastic Compute Cloud (EC2) gateway instance. Add routes in the VPC route tables.
-- Lower the MTU inside tunnels (WireGuard often uses 1420) to avoid fragmentation problems.
-- Monitor tunnel state, latency and packet loss. Alert on tunnel down.
-- Place Hetzner workloads near the AWS region (for example Falkenstein/Nuremberg near Frankfurt `eu-central-1`) for low latency.
-
-```ini
-# /etc/wireguard/wg0.conf on the Hetzner gateway
-[Interface]
-Address = 10.99.0.2/30
-PrivateKey = <hetzner-private-key>
-ListenPort = 51820
-
-[Peer]
-PublicKey = <aws-public-key>
-Endpoint = <aws-gateway-elastic-ip>:51820
-AllowedIPs = 10.99.0.1/32, 10.10.0.0/16
-PersistentKeepalive = 25
-```
-
----
-
-## 15. Uses and Risks of Hetzner
-
-Hetzner is cheap compute, not a full cloud platform. Use it where low price matters and managed services do not.
-
-Typical uses: CI runners, batch jobs, dedicated GPU servers, dev and staging, a secondary origin behind Cloudflare, high-egress services.
-
-### Risks
-| Risk | Mitigation |
-|---|---|
-| Few managed services (no managed DB, queue, Identity and Access Management (IAM), managed Kubernetes) | Keep stateful core systems on AWS/GCP, or invest in operators and runbooks |
-| Single data center per location | Spread across locations. Keep backups in another provider. |
-| Support model (ticket-based, less hands-on) | Design for self-service recovery. Rebuild servers from code. |
-| Account or abuse lock (automated abuse checks) | Keep contact data current, respond fast, have a second provider ready |
-| Network to AWS over the internet | VPN with redundancy, monitor latency, accept AWS egress cost |
-| Limited capacity of some server types | Allow several server types in automation |
-| Hardware failure on dedicated servers | Redundant disks (RAID), replication, disk health monitoring (SMART) |
-
----
-
-# Part C: Troubleshooting and Interview
-
-## 16. Troubleshooting: Cloudflare 5xx Errors
+## 10. Troubleshooting: Cloudflare 5xx Errors
 
 Cloudflare 52x errors mean that Cloudflare could not get a good response from your origin. The problem is almost always at the origin or between Cloudflare and the origin, not in Cloudflare itself.
 
@@ -553,7 +349,9 @@ Debug tip: bypass Cloudflare with `curl -v --resolve app.example.com:443:<origin
 
 ---
 
-## 17. Interview Questions
+---
+
+## 11. Interview Questions
 
 ### "Users report stale content after a deploy. What do you do?"
 - I check the response headers: `cf-cache-status`, `Age`, `Cache-Control`. They show if the edge or the browser serves the old object.
@@ -561,11 +359,13 @@ Debug tip: bypass Cloudflare with `curl -v --resolve app.example.com:443:<origin
 - If the browser serves it: purge does not help. The Browser TTL was too long.
 - Long-term fix: fingerprinted asset names (`app.3f9a2c.js`) with long TTLs, and short `s-maxage` on HTML. The deploy pipeline purges HTML automatically.
 
+
 ### "The origin IP leaked and the origin is under attack. What do you do?"
 - Immediate: allow inbound traffic only from Cloudflare IP ranges at the cloud firewall. This stops direct attacks at the network edge.
 - If the volume saturates the link, I move the origin to a new IP (new load balancer or Floating IP) that I never publish.
 - I find the leak: DNS-only records, MX records, old DNS history, emails sent from the origin, certificate transparency logs, error pages.
 - Prevention: Cloudflare Tunnel (no public IP), Authenticated Origin Pulls, Full (strict) mode, and no DNS-only records to the origin.
+
 
 ### "Route traffic between AWS and Hetzner with failover."
 - Cloudflare Load Balancing with two pools: AWS (ALB) and Hetzner (Hetzner load balancer). Failover steering, or weights for active-active.
@@ -574,11 +374,13 @@ Debug tip: bypass Cloudflare with `curl -v --resolve app.example.com:443:<origin
 - I test failover in a planned exercise and document the failback.
 - Trade-off: active-active needs data replication in both directions. Active-passive is simpler but the passive side can drift.
 
+
 ### "Cloudflare shows 52x errors. How do you debug them?"
 - I identify the exact code. 521 and 522 point to the network or firewall, 524 to a slow app, 525 and 526 to TLS.
 - I bypass Cloudflare with `curl --resolve` to the origin IP. If the origin fails too, the problem is at the origin.
 - I check the origin logs and metrics at the time of the `cf-ray`.
 - I check the firewall allow-list against the current Cloudflare IP ranges, and the SSL mode and origin certificate.
+
 
 ### "How do you increase the cache hit ratio?"
 - I check which content is `DYNAMIC` or `BYPASS` in analytics.
@@ -586,17 +388,12 @@ Debug tip: bypass Cloudflare with `curl -v --resolve app.example.com:443:<origin
 - I remove tracking query strings from the cache key and turn on Tiered Cache.
 - I make sure the origin does not send `Set-Cookie` on static content.
 
+
 ### "When do you use R2 instead of S3?"
 - When many clients download the data (public assets, datasets, model files) and egress is a large part of the cost.
-- I keep S3 when AWS services process the data. I also keep it for S3-only features: Lambda events, Glacier classes, deep IAM integration.
+- I keep S3 when AWS services process the data. I also keep it for S3-only features: Lambda events, Glacier classes, deep Identity and Access Management (IAM) integration.
 - Migration: Sippy copies objects on first read, so there is no big one-time copy.
 
-### "How do you run Kubernetes on Hetzner in production?"
-- Self-managed cluster with Talos or k3s, three control plane nodes spread over locations or placement groups.
-- hcloud CCM for load balancers and node lifecycle, hcloud CSI for volumes, Cluster Autoscaler with the Hetzner provider.
-- Private network for node traffic, Cloud firewalls for public interfaces, Cloudflare in front.
-- etcd backups to object storage, upgrades through GitOps, and tested restore.
-- For stateful services I prefer to keep the managed database on AWS, or run an operator (CloudNativePG) with backups to object storage.
 
 ### "What are the risks of putting Cloudflare in front of everything?"
 - Cloudflare becomes a critical dependency. A Cloudflare outage or a bad rule change takes down all sites.
@@ -604,17 +401,13 @@ Debug tip: bypass Cloudflare with `curl -v --resolve app.example.com:443:<origin
 
 ---
 
-## 18. Glossary
+## 12. Glossary
 
 - **ACME**: Automatic Certificate Management Environment. The protocol that Let's Encrypt uses to issue certificates.
 - **Anycast**: many servers in different places announce the same IP. The network routes each client to the nearest one.
 - **ASN (Autonomous System Number)**: the number of a network on the internet. WAF rules can match it.
 - **CA (Certificate Authority)**: an organization or system that signs certificates.
-- **CCM (Cloud Controller Manager)**: the Kubernetes component that connects a cluster to a cloud API.
-- **CSI (Container Storage Interface)**: the standard plugin interface for Kubernetes storage.
 - **Egress**: data that leaves a network. Clouds usually charge for it per GB.
-- **MTU (Maximum Transmission Unit)**: the largest packet size on a link. Tunnels need a smaller MTU.
 - **mTLS (mutual TLS)**: both sides of a TLS connection show a certificate.
 - **OWASP (Open Worldwide Application Security Project)**: a project that publishes web security standards and the Core Ruleset.
 - **TTL (Time To Live)**: how long a cache or DNS resolver keeps an answer.
-- **vSwitch**: a Hetzner VLAN that connects dedicated servers to each other and to Cloud networks.

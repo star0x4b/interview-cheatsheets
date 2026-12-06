@@ -20,7 +20,8 @@ These sheets help you prepare for DevOps, SRE and platform engineering interview
 | Terraform: modules, state, multi-provider | [terraform-cheatsheet.md](terraform-cheatsheet.md) |
 | Observability, alerting, incident response, on-call | [observability-alerting-incident-response-cheatsheet.md](observability-alerting-incident-response-cheatsheet.md) |
 | Linux, networking, security fundamentals | [linux-networking-security-cheatsheet.md](linux-networking-security-cheatsheet.md) |
-| Cloudflare (CDN, caching, R2, edge) and Hetzner | [cloudflare-hetzner-cheatsheet.md](cloudflare-hetzner-cheatsheet.md) |
+| Cloudflare: CDN, DNS, TLS, caching, WAF, load balancing, Tunnel, Workers, R2 | [cloudflare-cheatsheet.md](cloudflare-cheatsheet.md) |
+| Hetzner: Cloud and dedicated servers, networking, Kubernetes, connection to AWS | [hetzner-cheatsheet.md](hetzner-cheatsheet.md) |
 | FinOps and cloud cost optimization | [finops-cost-optimization-cheatsheet.md](finops-cost-optimization-cheatsheet.md) |
 | AI/ML workload infrastructure (GPUs, model serving) | [ai-ml-infrastructure-cheatsheet.md](ai-ml-infrastructure-cheatsheet.md) |
 | CI/CD, release reliability, developer experience | [gitlab-ci-interview-cheatsheet.md](gitlab-ci-interview-cheatsheet.md), [jenkins-interview-cheatsheet.md](jenkins-interview-cheatsheet.md) |

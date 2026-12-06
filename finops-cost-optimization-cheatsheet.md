@@ -490,7 +490,7 @@ For traces, use head sampling for high-volume services. Use tail sampling to kee
 
 Hetzner offers cloud servers and dedicated servers for a much lower price than the hyperscalers. The saving is real for some workloads, but you take over work that managed services do for you.
 
-Good fits: CI runners, batch and data processing, steady GPU workloads, high-egress services, dev and test environments. Details are in [cloudflare-hetzner-cheatsheet.md](cloudflare-hetzner-cheatsheet.md).
+Good fits: CI runners, batch and data processing, steady GPU workloads, high-egress services, dev and test environments. Details are in [hetzner-cheatsheet.md](hetzner-cheatsheet.md).
 
 ### Hidden costs
 - **Ops time**: you run databases, queues, Kubernetes control planes, backups and upgrades yourself.
