@@ -356,6 +356,31 @@ A Dockerfile is the recipe for an image. The order of the instructions controls 
 - Typical order: base image → system packages → dependency manifests (`go.mod`, `package*.json`, `requirements.txt`) → install dependencies → source code → build.
 
 ### ENTRYPOINT and CMD
+Both instructions set the command that starts when the container starts. `ENTRYPOINT` is the fixed program. `CMD` is the default arguments, and the user can replace them easily. Use them correctly to get easy overrides and a clean stop.
+
+**How they join.** Docker runs `ENTRYPOINT` + `CMD` as one command line:
+
+```dockerfile
+ENTRYPOINT ["curl", "-s"]
+CMD ["https://example.com"]
+```
+
+| You run | The container runs | Why |
+|---|---|---|
+| `docker run img` | `curl -s https://example.com` | `ENTRYPOINT` + default `CMD` |
+| `docker run img https://test.org` | `curl -s https://test.org` | Run arguments replace `CMD` only |
+| `docker run --entrypoint sh img` | `sh` | `--entrypoint` replaces `ENTRYPOINT` and also clears `CMD` |
+
+**Which one to use:**
+
+| Dockerfile has | Use it when | Example |
+|---|---|---|
+| Only `CMD` | The image is a general image. Users often run a different command (shell, migration, test). | `CMD ["python", "app.py"]`. `docker run img bash` runs `bash` instead. |
+| Only `ENTRYPOINT` | The image is one tool. It always runs the same program. | `ENTRYPOINT ["/app"]` |
+| Both | The image is one tool with default arguments that users can change | The `curl` example above |
+
+**Exec form against shell form.** Each instruction has two forms. Use the exec form (JSON array) for `ENTRYPOINT` and `CMD`.
+
 | | Exec form `["/app","--port","8080"]` | Shell form `/app --port 8080` |
 |---|---|---|
 | How it runs | The kernel runs `/app` directly as PID 1 | `/bin/sh -c "/app --port 8080"`. The shell is PID 1. |
@@ -364,7 +389,28 @@ A Dockerfile is the recipe for an image. The order of the instructions controls 
 
 - `ENTRYPOINT` is the program. `CMD` is the default arguments. `docker run img <args>` replaces `CMD` only.
 - Shell form `ENTRYPOINT` ignores `CMD` and run arguments.
+- If you set `ENTRYPOINT`, the `CMD` from the base image is cleared. Set `CMD` again if you need it.
+- You need a variable in exec form? Run a shell explicitly: `CMD ["sh", "-c", "exec /app --port $PORT"]`.
+
+**Wrapper script.** Use a script when the container must do setup before the app starts. Examples: wait for a database, or render a config file.
+
+```dockerfile
+COPY entrypoint.sh /entrypoint.sh
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["/app", "--port", "8080"]
+```
+
+```bash
+#!/bin/sh
+set -e
+# setup steps here, for example: render a config from env variables
+exec "$@"   # replace the shell with CMD (/app --port 8080), so /app is PID 1
+```
+
 - A wrapper script must end with `exec "$@"`. Then the app replaces the shell and gets signals.
+- `docker run img /app --debug` still runs the setup, then runs `/app --debug`.
+
+**Kubernetes names.** In a pod spec, `command` replaces `ENTRYPOINT` and `args` replaces `CMD`. If you set only `command`, Kubernetes ignores the image `CMD`.
 
 ### Why PID 1 is special
 - The kernel does not apply default signal actions to PID 1. If the app has no SIGTERM handler, SIGTERM does nothing.
