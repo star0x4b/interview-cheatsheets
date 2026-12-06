@@ -6,23 +6,23 @@ This sheet helps you answer non-technical and senior-level questions in a DevOps
 
 ## Contents
 
-1. What the interviewer looks for
-2. The STAR method
-3. Your story bank
-4. Technical decisions and trade-offs
-5. Ownership
-6. Driving improvements
-7. Multi-cloud strategy talking points
-8. Working with engineering teams
-9. Communicating with external providers
-10. Incident leadership and blameless culture
-11. Mentoring and leading initiatives
-12. Toil vs projects: how to prioritize
-13. Saying no and pushing back
-14. Behavioral questions with answer outlines
-15. Questions to ask the interviewer
-16. Useful English phrases for interviews
-17. Glossary
+1. [What the interviewer looks for](#1-what-the-interviewer-looks-for)
+2. [The STAR method](#2-the-star-method)
+3. [Your story bank](#3-your-story-bank)
+4. [Technical decisions and trade-offs](#4-technical-decisions-and-trade-offs)
+5. [Ownership](#5-ownership)
+6. [Driving improvements](#6-driving-improvements)
+7. [Multi-cloud strategy talking points](#7-multi-cloud-strategy-talking-points)
+8. [Working with engineering teams](#8-working-with-engineering-teams)
+9. [Communicating with external providers](#9-communicating-with-external-providers)
+10. [Incident leadership and blameless culture](#10-incident-leadership-and-blameless-culture)
+11. [Mentoring and leading initiatives](#11-mentoring-and-leading-initiatives)
+12. [Toil vs projects: how to prioritize](#12-toil-vs-projects-how-to-prioritize)
+13. [Saying no and pushing back](#13-saying-no-and-pushing-back)
+14. [Behavioral questions with answer outlines](#14-behavioral-questions-with-answer-outlines)
+15. [Questions to ask the interviewer](#15-questions-to-ask-the-interviewer)
+16. [Useful English phrases for interviews](#16-useful-english-phrases-for-interviews)
+17. [Glossary](#17-glossary)
 
 ---
 

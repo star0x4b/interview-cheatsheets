@@ -4,6 +4,26 @@ This sheet explains the main parts of Kubernetes (K8s) and how they work togethe
 
 ---
 
+## Contents
+
+1. [Control Plane Components](#1-control-plane-components)
+2. [Node Components](#2-node-components)
+3. [Core Workload Resources](#3-core-workload-resources)
+4. [Config & Storage](#4-config--storage)
+5. [Networking](#5-networking)
+6. [Scheduling](#6-scheduling)
+7. [Probes & Graceful Lifecycle](#7-probes--graceful-lifecycle)
+8. [Resource Management & QoS](#8-resource-management--qos)
+9. [Autoscaling](#9-autoscaling)
+10. [Security](#10-security)
+11. [Observability](#11-observability)
+12. [Troubleshooting Quick Reference](#12-troubleshooting-quick-reference)
+13. [Staff-level Deep Dives (likely probing questions)](#13-staff-level-deep-dives-likely-probing-questions)
+14. [Useful One-Liners & Patterns](#14-useful-one-liners--patterns)
+15. [Glossary](#15-glossary)
+
+---
+
 ## 1. Control Plane Components
 
 The control plane is the "brain" of the cluster. It stores the desired state and makes decisions. Worker nodes run the actual applications.

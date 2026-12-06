@@ -4,7 +4,7 @@ This sheet covers how to see what production systems do and how to act when they
 
 ## Contents
 
-1 Signals · 2 Metrics and Prometheus · 3 PromQL · 4 Logs · 5 Traces and OpenTelemetry · 6 APM · 7 Measurement methods · 8 Service levels and error budgets · 9 Burn-rate alerts · 10 Alerting and Alertmanager · 11 Dashboards · 12 Incident response · 13 Postmortems · 14 On-call health · 15 Troubleshooting · 16 Interview questions · 17 Glossary
+[1. Signals](#1-observability-signals-and-how-they-connect) · [2. Metrics and Prometheus](#2-metrics-and-prometheus) · [3. PromQL](#3-promql-essentials) · [4. Logs](#4-logs) · [5. Traces and OpenTelemetry](#5-traces-and-opentelemetry) · [6. APM](#6-apm) · [7. Measurement methods](#7-methods-red-use-four-golden-signals) · [8. Service levels and error budgets](#8-sli-slo-sla-and-error-budgets) · [9. Burn-rate alerts](#9-burn-rate-alerts) · [10. Alerting and Alertmanager](#10-alerting-design-and-alertmanager) · [11. Dashboards](#11-dashboards) · [12. Incident response](#12-incident-response) · [13. Postmortems](#13-postmortems) · [14. On-call health](#14-on-call-health) · [15. Troubleshooting](#15-troubleshooting-quick-reference) · [16. Interview questions](#16-interview-questions) · [17. Glossary](#17-glossary)
 
 ## 1. Observability Signals and How They Connect
 

@@ -9,10 +9,10 @@ This sheet covers the Linux, networking and security basics that a Senior DevOps
 
 ## Contents
 
-- **Linux:** 1. Boot and systemd · 2. Processes and signals · 3. Load average, CPU and memory · 4. Disks and filesystems · 5. File descriptors and limits · 6. cgroups v2 and namespaces · 7. Performance troubleshooting toolkit · 8. Kernel tuning with sysctl
-- **Networking:** 9. Network models and TCP · 10. MTU, MSS and PMTU problems · 11. DNS · 12. HTTP versions · 13. TLS and certificates · 14. Load balancing, NAT, CIDR and routing · 15. Firewalls and conntrack · 16. Network troubleshooting tools · 17. What happens when you type a URL
-- **Security:** 18. Host and access security · 19. Secrets and encryption · 20. Container and supply chain security · 21. Cloud attack paths and audit logging
-- 22. Interview questions · 23. Glossary
+- **Linux:** [1. Boot and systemd](#1-boot-and-systemd) · [2. Processes and signals](#2-processes-and-signals) · [3. Load average, CPU and memory](#3-load-average-cpu-and-memory) · [4. Disks and filesystems](#4-disks-and-filesystems) · [5. File descriptors and limits](#5-file-descriptors-and-limits) · [6. cgroups v2 and namespaces](#6-cgroups-v2-and-namespaces-how-containers-work) · [7. Performance troubleshooting toolkit](#7-performance-troubleshooting-toolkit) · [8. Kernel tuning with sysctl](#8-kernel-tuning-with-sysctl)
+- **Networking:** [9. Network models and TCP](#9-network-models-and-tcp) · [10. MTU, MSS and PMTU problems](#10-mtu-mss-and-pmtu-problems) · [11. DNS](#11-dns) · [12. HTTP versions](#12-http11-http2-and-http3) · [13. TLS and certificates](#13-tls-and-certificates) · [14. Load balancing, NAT, CIDR and routing](#14-load-balancing-nat-cidr-and-routing) · [15. Firewalls and conntrack](#15-firewalls-iptables-nftables-and-conntrack) · [16. Network troubleshooting tools](#16-network-troubleshooting-tools) · [17. What happens when you type a URL](#17-what-happens-when-you-type-a-url)
+- **Security:** [18. Host and access security](#18-host-and-access-security) · [19. Secrets and encryption](#19-secrets-and-encryption) · [20. Container and supply chain security](#20-container-and-supply-chain-security) · [21. Cloud attack paths and audit logging](#21-cloud-attack-paths-and-audit-logging)
+- [22. Interview questions](#22-interview-questions) · [23. Glossary](#23-glossary)
 
 ## 1. Boot and systemd
 

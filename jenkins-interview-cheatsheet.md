@@ -2,7 +2,7 @@
 
 This sheet explains Jenkins for interview preparation. It gives more explanation than the other sheets, because it assumes less hands-on Jenkins experience. It starts with concepts, then gives details, then lists the questions that interviewers like. Terms are explained in the glossary at the end.
 
-**Contents:** 1. What Jenkins is · 2. Architecture · 3. Job types · 4. The Jenkinsfile · 5. Pipeline patterns · 6. Shared Libraries · 7. Triggers · 8. Credentials · 9. Plugins · 10. JCasC · 11. Jenkins on Kubernetes · 12. Backup, DR, upgrades · 13. Security · 14. Failure modes · 15. Best practices · 16. Interview questions · 17. Glossary
+**Contents:** [1. What Jenkins is](#1-what-jenkins-is-and-why-it-exists) · [2. Architecture](#2-architecture) · [3. Job types](#3-job-types--the-hierarchy) · [4. The Jenkinsfile](#4-the-jenkinsfile--declarative-pipeline) · [5. Pipeline patterns](#5-common-pipeline-patterns) · [6. Shared Libraries](#6-shared-libraries-the-right-way-to-keep-pipelines-dry) · [7. Triggers](#7-triggers--when-pipelines-run) · [8. Credentials](#8-credentials--secrets) · [9. Plugins](#9-plugins--the-best-and-worst-part-of-jenkins) · [10. JCasC](#10-jcasc--configuration-as-code) · [11. Jenkins on Kubernetes](#11-jenkins-on-kubernetes-the-modern-deployment) · [12. Backup, DR, upgrades](#12-backup-dr-and-upgrades) · [13. Security](#13-security-essentials) · [14. Failure modes](#14-common-failure-modes--debugging) · [15. Best practices](#15-operational-best-practices) · [16. Interview questions](#16-interview-questions-staff-level) · [17. Glossary](#17-glossary)
 
 ---
 

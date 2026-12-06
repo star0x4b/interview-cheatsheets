@@ -6,21 +6,21 @@ This sheet covers the infrastructure that runs AI services and data pipelines. I
 
 ## Contents
 
-1. ML lifecycle from the infrastructure view
-2. GPUs on Kubernetes
-3. GPU sharing: MIG and time-slicing
-4. GPU capacity and cost
-5. Model serving
-6. Autoscaling and cold start
-7. Batch inference and pipelines
-8. LLM API usage: gateway, limits, cost
-9. Data pipeline basics
-10. Storage for ML
-11. Observability for AI services
-12. Security
-13. Troubleshooting
-14. Interview questions
-15. Glossary
+1. [ML lifecycle from the infrastructure view](#1-ml-lifecycle-from-the-infrastructure-view)
+2. [GPUs on Kubernetes](#2-gpus-on-kubernetes)
+3. [GPU sharing: MIG and time-slicing](#3-gpu-sharing-mig-and-time-slicing)
+4. [GPU capacity and cost](#4-gpu-capacity-and-cost)
+5. [Model serving](#5-model-serving)
+6. [Autoscaling and cold start](#6-autoscaling-and-cold-start)
+7. [Batch inference and pipelines](#7-batch-inference-and-pipelines)
+8. [LLM API usage: gateway, limits, cost](#8-llm-api-usage-gateway-limits-cost)
+9. [Data pipeline basics](#9-data-pipeline-basics)
+10. [Storage for ML](#10-storage-for-ml)
+11. [Observability for AI services](#11-observability-for-ai-services)
+12. [Security](#12-security)
+13. [Troubleshooting](#13-troubleshooting)
+14. [Interview questions](#14-interview-questions)
+15. [Glossary](#15-glossary)
 
 ---
 

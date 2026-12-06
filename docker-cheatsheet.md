@@ -11,11 +11,11 @@ This sheet explains how containers work inside the Linux kernel and how Docker b
 
 ## Contents
 
-- **Inside a container:** 1. A container is a process · 2. cgroups v1 and v2 · 3. Isolation and hardening · 4. Architecture and runtimes
-- **Network and storage:** 5. Networking · 6. Images, layers and storage · 7. Maximum number of layers
-- **Build:** 8. Dockerfile essentials · 9. Image size optimization · 10. Build time optimization
-- **Run:** 11. Image pull and startup speed · 12. Security and supply chain · 13. Runtime and operations · 14. Compose and registries
-- 15. Interview questions · 16. Glossary
+- **Inside a container:** [1. A container is a process](#1-a-container-is-a-process) · [2. cgroups v1 and v2](#2-cgroups-v1-and-v2) · [3. Isolation and hardening](#3-isolation-and-hardening) · [4. Architecture and runtimes](#4-architecture-and-runtimes)
+- **Network and storage:** [5. Networking](#5-networking) · [6. Images, layers and storage](#6-images-layers-and-storage) · [7. Maximum number of layers](#7-maximum-number-of-layers)
+- **Build:** [8. Dockerfile essentials](#8-dockerfile-essentials) · [9. Image size optimization](#9-image-size-optimization) · [10. Build time optimization](#10-build-time-optimization)
+- **Run:** [11. Image pull and startup speed](#11-image-pull-and-startup-speed) · [12. Security and supply chain](#12-security-and-supply-chain) · [13. Runtime and operations](#13-runtime-and-operations) · [14. Compose and registries](#14-compose-and-registries)
+- [15. Interview questions](#15-interview-questions) · [16. Glossary](#16-glossary)
 
 ---
 

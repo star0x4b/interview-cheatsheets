@@ -4,6 +4,26 @@ This sheet explains what a service mesh does and how Istio works. It is for inte
 
 ---
 
+## Contents
+
+1. [What Is a Service Mesh (and When Do You Need One)](#1-what-is-a-service-mesh-and-when-do-you-need-one)
+2. [Istio Architecture](#2-istio-architecture)
+3. [Istio CRDs — What to Know Well](#3-istio-crds--what-to-know-well)
+4. [Sidecar Injection](#4-sidecar-injection)
+5. [mTLS & Identity](#5-mtls--identity)
+6. [Traffic Management Patterns](#6-traffic-management-patterns)
+7. [Gateways (North-South Traffic)](#7-gateways-north-south-traffic)
+8. [Observability](#8-observability)
+9. [Performance & Resource Overhead](#9-performance--resource-overhead)
+10. [Mesh Comparison (Staff-level, short)](#10-mesh-comparison-staff-level-short)
+11. [Operations](#11-operations)
+12. [Common Failure Modes](#12-common-failure-modes)
+13. [Staff-level Probing Questions](#13-staff-level-probing-questions)
+14. [Quick Reference — Ports](#14-quick-reference--ports)
+15. [Glossary](#15-glossary)
+
+---
+
 ## 1. What Is a Service Mesh (and When Do You Need One)
 
 A service mesh moves **common Layer 4 and Layer 7 (L4/L7) network functions out of application code** and into the infrastructure. Examples are mutual TLS (mTLS), retries, timeouts, traffic shaping, observability and authorization.
