@@ -12,8 +12,9 @@ These sheets help you prepare for DevOps, SRE and platform engineering interview
 
 | Topic | Sheets |
 |---|---|
+| Docker and containers: namespaces, cgroups, layers, image size, build speed, image streaming | [docker-cheatsheet.md](docker-cheatsheet.md) |
 | Kubernetes administration and troubleshooting | [kubernetes-interview-cheatsheet.md](kubernetes-interview-cheatsheet.md) |
-| AWS EKS | [aws-eks-devops-cheatsheet.md](aws-eks-devops-cheatsheet.md) (broad), then [eks-aws-interview-cheatsheet.md](eks-aws-interview-cheatsheet.md) (deep dive) |
+| AWS EKS | [aws-eks-cheatsheet.md](aws-eks-cheatsheet.md) |
 | AWS: EC2, RDS, SQS, S3, OpenSearch, VPC, IAM | [aws-core-services-cheatsheet.md](aws-core-services-cheatsheet.md) |
 | GCP, BigQuery, Compute Engine, data pipelines | [gcp-bigquery-cheatsheet.md](gcp-bigquery-cheatsheet.md) |
 | Terraform: modules, state, multi-provider | [terraform-cheatsheet.md](terraform-cheatsheet.md) |
@@ -24,7 +25,7 @@ These sheets help you prepare for DevOps, SRE and platform engineering interview
 | AI/ML workload infrastructure (GPUs, model serving) | [ai-ml-infrastructure-cheatsheet.md](ai-ml-infrastructure-cheatsheet.md) |
 | CI/CD, release reliability, developer experience | [gitlab-ci-interview-cheatsheet.md](gitlab-ci-interview-cheatsheet.md), [jenkins-interview-cheatsheet.md](jenkins-interview-cheatsheet.md) |
 | OpenSearch / ELK performance | [aws-core-services-cheatsheet.md](aws-core-services-cheatsheet.md) (OpenSearch section), [observability-alerting-incident-response-cheatsheet.md](observability-alerting-incident-response-cheatsheet.md) (logs section) |
-| Kafka | [kafka-interview-cheatsheet.md](kafka-interview-cheatsheet.md) (short, read first), then [kafka-devops-manual.md](kafka-devops-manual.md) (long operations manual) |
+| Kafka | [kafka-cheatsheet.md](kafka-cheatsheet.md) |
 | Service mesh and Istio | [service-mesh-istio-cheatsheet.md](service-mesh-istio-cheatsheet.md) |
 | Platform engineering, multi-cluster, workflow orchestration, SAP platforms (Gardener, Cloud Foundry, BTP) | [platform_engineer_interview_prep.md](platform_engineer_interview_prep.md) |
 | Trade-offs, ownership, mentoring, English communication | [senior-devops-behavioral-cheatsheet.md](senior-devops-behavioral-cheatsheet.md) |

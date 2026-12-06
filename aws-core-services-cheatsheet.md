@@ -1,6 +1,6 @@
 # AWS Core Services Cheatsheet (Senior DevOps/SRE)
 
-This sheet covers the core Amazon Web Services (AWS) services outside Kubernetes. Topics: networking, identity, compute, databases, queues, storage, search, monitoring and the Domain Name System (DNS). It is for interview preparation for a senior DevOps role. Each service has the same parts: what and why, key settings, then reliability, scaling, cost, security and common failures. Amazon Elastic Kubernetes Service (EKS) is not in this sheet. See `aws-eks-devops-cheatsheet.md` and `eks-aws-interview-cheatsheet.md`. Terms are explained in the glossary at the end.
+This sheet covers the core Amazon Web Services (AWS) services outside Kubernetes. Topics: networking, identity, compute, databases, queues, storage, search, monitoring and the Domain Name System (DNS). It is for interview preparation for a senior DevOps role. Each service has the same parts: what and why, key settings, then reliability, scaling, cost, security and common failures. Amazon Elastic Kubernetes Service (EKS) is not in this sheet. See `aws-eks-cheatsheet.md`. Terms are explained in the glossary at the end.
 
 ## Table of Contents
 1. [VPC and Networking](#1-vpc-and-networking)
@@ -66,7 +66,7 @@ Typical subnet tiers in 3 AZs: `public (ALB, NAT GW) → private (apps, EKS node
 - **VPC peering**: one-to-one, not transitive, no overlapping CIDRs. No hourly fee. Use it for a few VPCs.
 - **Transit Gateway (TGW)**: a regional hub for many VPCs and VPN or Direct Connect links. It supports transitive routing and route tables per attachment. It charges per attachment hour and per GB.
 - **PrivateLink**: exposes one service, not a whole network. It works with overlapping CIDRs.
-- Cross-VPC patterns for EKS are in `aws-eks-devops-cheatsheet.md`.
+- Cross-VPC patterns for EKS are in `aws-eks-cheatsheet.md`.
 
 | Aspect | Notes |
 |---|---|

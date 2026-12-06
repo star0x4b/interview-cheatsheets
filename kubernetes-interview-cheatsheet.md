@@ -62,6 +62,13 @@ Every worker node runs these components. They start containers and connect them 
 - The default is **containerd**. **CRI-O** is the other common option. Kubernetes removed dockershim in 1.24.
 - Images follow the OCI standard. A low-level runtime starts the container: runc, crun, gVisor, or Kata.
 
+### Image Pull Speed
+- Large images make pod start slow. This also slows autoscaling, because new nodes must pull every image first.
+- The kubelet pulls images one at a time by default (`serializeImagePulls: true`). Set it to `false` and set `maxParallelImagePulls` to pull in parallel.
+- Lazy loading (image streaming) starts the container before the full image is downloaded. Examples: GKE Image Streaming, the AWS SOCI snapshotter, eStargz.
+- Other options: smaller images, pre-pulled images in the node image, and a registry mirror near the cluster.
+- Details are in [docker-cheatsheet.md](docker-cheatsheet.md).
+
 ---
 
 ## 3. Core Workload Resources
