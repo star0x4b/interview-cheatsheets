@@ -1,6 +1,6 @@
 # Observability, Alerting and Incident Response Cheatsheet (Senior DevOps/SRE)
 
-This sheet covers how to see what production systems do and how to act when they fail. It covers metrics, logs, traces, Application Performance Monitoring (APM), Service Level Objectives (SLOs), alert design, incident response and postmortems. It is for interview preparation for a Senior DevOps or Site Reliability Engineering (SRE) role with Level 2 (L2) on-call duty. Terms are explained in the glossary at the end.
+This sheet covers how to see what production systems do and how to act when they fail. It covers metrics, logs, traces, Application Performance Monitoring (APM), Service Level Objectives (SLOs), alert design, incident response and postmortems. It is for interview preparation for a Senior DevOps or Site Reliability Engineering (SRE) role with on-call duty (for example, Level 2 (L2) support). Terms are explained in the glossary at the end.
 
 ## Contents
 

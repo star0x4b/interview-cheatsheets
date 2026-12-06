@@ -7,7 +7,7 @@
 
 ## Table of Contents
 
-1. [Reading the Job Description](#1-reading-the-job-description)
+1. [Decoding SAP Platform Job Descriptions](#1-decoding-sap-platform-job-descriptions)
 2. [Platform Engineering Foundations](#2-platform-engineering-foundations)
 3. [Platform Orchestration & the Platform Mesh Idea](#3-platform-orchestration--the-platform-mesh-idea)
 4. [Multi-cluster Kubernetes Management](#4-multi-cluster-kubernetes-management)
@@ -29,11 +29,11 @@
 
 ---
 
-## 1. Reading the Job Description
+## 1. Decoding SAP Platform Job Descriptions
 
-This sheet was made for an SAP platform-engineering vacancy, but its general sections (platform engineering, multi-cluster, workflow orchestration, distributed systems) are still useful.
+This sheet has two parts. The general sections (platform engineering, multi-cluster, workflow orchestration, distributed systems) apply to any platform role. The SAP sections (Gardener, Cloud Foundry, Concourse, BTP, openMCP) apply to SAP-based platforms.
 
-The Job Description (JD) uses SAP-specific words. These words show the architecture that the team works on.
+A Job Description (JD) for an SAP platform role often uses SAP-specific words. These words show the architecture that the team works on.
 
 | Keyword in JD | What it really means |
 |---|---|
@@ -46,7 +46,7 @@ The Job Description (JD) uses SAP-specific words. These words show the architect
 | **Workflow orchestration (beyond pipeline usage)** | They want a person who can design and write orchestrators. Using Jenkins or Concourse jobs is not enough. |
 | **State synchronization** | You move the source of truth between many control planes (Git ↔ K8s API ↔ CF API ↔ external systems). You also fix drift between them. |
 
-**Interview signal**: They want a *systems thinker* who sees Kubernetes as a platform, not only a person who writes YAML. Be ready to talk about controllers, reconciliation, declarative APIs, and CAP (Consistency, Availability, Partition tolerance) trade-offs.
+**Interview signal**: platform roles want a *systems thinker* who sees Kubernetes as a platform, not only a person who writes YAML. Be ready to talk about controllers, reconciliation, declarative APIs, and CAP (Consistency, Availability, Partition tolerance) trade-offs.
 
 ---
 
@@ -179,7 +179,7 @@ One cluster is one large blast radius (the area that a single failure can damage
 
 ### State synchronization across clusters
 
-The JD asks about exactly this topic. The approaches:
+Multi-cluster platform interviews often ask about this topic. The approaches:
 
 1. **Pull-based GitOps**: each cluster reconciles from Git. It is simple and scales. But a synchronized change across all clusters is slow.
 2. **Push-based**: a controller in the hub writes to the API of each cluster. It is fast. But the hub credentials give a large blast radius.
@@ -270,7 +270,7 @@ The CF ecosystem is moving onto Kubernetes:
 - **cf-for-k8s**: the earlier project. It kept Cloud Controller and UAA. **Eirini** replaced Diego and runs CF apps as K8s pods. **Istio** replaced gorouter. **kpack** (buildpacks as a K8s controller) did the staging.
 - **Korifi**: the current direction. It is a more Kubernetes-native rewrite. CF concepts (Org, Space, App, Route) are CRDs, and controllers reconcile them into K8s primitives.
 
-This is important for the JD, because the JD describes exactly this work: **connecting CF and Kubernetes**. cf-for-k8s and Korifi are the path forward. But many SAP landscapes still run classic Diego CF in production.
+This is important for SAP platform roles, because many of them do exactly this work: **connecting CF and Kubernetes**. cf-for-k8s and Korifi are the path forward. But many SAP landscapes still run classic Diego CF in production.
 
 ### Integration touchpoints between CF and Kubernetes
 
@@ -320,7 +320,7 @@ What LSS-style pipelines do:
 
 ### "Pipeline orchestration beyond pipeline usage"
 
-The JD makes a clear difference between *using* pipelines and *orchestrating* them. What they expect from a senior engineer:
+Senior platform roles make a clear difference between *using* pipelines and *orchestrating* them. What they expect from a senior engineer:
 
 - Write Concourse resource types (custom integrations).
 - Build meta-pipelines (pipelines that generate pipelines).
@@ -366,7 +366,7 @@ BTP runs on AWS, Azure, GCP, and Alibaba. The *Multi-Cloud Foundation* is the la
 ### Service Brokers and the SAP BTP Service Operator
 
 - BTP services (HANA Cloud, Destination Service, Connectivity, AI services, etc.) are provisioned through the **Open Service Broker API**.
-- The **SAP BTP Service Operator** is a Kubernetes operator. A Kyma or K8s workload declares `ServiceInstance` and `ServiceBinding` custom resources (CRs). The operator reconciles them against BTP. This is a textbook example of the K8s ↔ non-K8s bridge in the JD.
+- The **SAP BTP Service Operator** is a Kubernetes operator. A Kyma or K8s workload declares `ServiceInstance` and `ServiceBinding` custom resources (CRs). The operator reconciles them against BTP. This is a textbook example of the K8s ↔ non-K8s bridge that SAP platform roles often describe.
 
 ### Kyma's role
 
@@ -383,7 +383,7 @@ It is a *managed extension surface* for SAP customers.
 
 ## 9. openMCP — Managed Control Plane
 
-openMCP gives each tenant its own Kubernetes API without a real cluster. It is one of the newest parts and will probably come up if "MCP" is in the JD.
+openMCP gives each tenant its own Kubernetes API without a real cluster. It is one of the newest parts. Expect questions about it if "MCP" is in a JD.
 
 ### The idea
 
@@ -409,7 +409,7 @@ Give each tenant its own Kubernetes API, but not an actual cluster. The tenant g
 
 ### Why this matters for the interview
 
-If the JD names "platform mesh" and "MCP" together, the team probably builds or operates *exactly this kind of system*. Be ready to:
+If a JD names "platform mesh" and "MCP" together, the team probably builds or operates *exactly this kind of system*. Be ready to:
 
 - Explain why a thin K8s API per tenant is better than a shared multi-tenant cluster (isolation, separate RBAC, audit, blast radius).
 - Compare it to vCluster, kcp (which inspired parts of it), and traditional namespace-based multi-tenancy.
@@ -571,7 +571,7 @@ Kubernetes etcd is **strongly consistent (linearizable reads)** through Raft. Mo
 
 ## 13. Integration Patterns: Kubernetes ↔ Non-Kubernetes
 
-The JD lists this as a core skill. These five standard patterns connect Kubernetes to systems outside it.
+Platform roles often list this as a core skill. These five standard patterns connect Kubernetes to systems outside it.
 
 ### Pattern 1: Operator-mediated integration
 

@@ -94,7 +94,7 @@ Prepare 6–8 stories before the interview. One good story can answer several qu
 | Mentoring someone | [your example: …] | [their growth] |
 | Migration or big project | [your example: …] | [scope, downtime] |
 
-- Pick stories from the last 2–3 years. Pick ones that match the vacancy: AWS, GCP, Kubernetes, Terraform, observability, cost, on-call.
+- Pick stories from the last 2–3 years. Pick ones that match the job description (for example: AWS, GCP, Kubernetes, Terraform, observability, cost, on-call).
 - Write the numbers down. You forget them under stress.
 
 ---
@@ -199,7 +199,7 @@ Good ideas fail without support. A senior engineer proposes a change, gets agree
 
 ## 7. Multi-cloud Strategy Talking Points
 
-The vacancy uses AWS and GCP as primary clouds, with Cloudflare and Hetzner. Interviewers want a balanced view: multi-cloud has clear benefits and clear costs.
+Many companies use more than one provider, for example AWS and GCP, plus Cloudflare or Hetzner. Interviewers want a balanced view: multi-cloud has clear benefits and clear costs.
 
 ### When multi-cloud helps
 - **Best service per job**: for example BigQuery and GCP AI services for data, AWS for the core application.
@@ -417,7 +417,7 @@ Use STAR for each answer. Fill each placeholder with your own story. Keep each a
 ### Q1. "Tell me about yourself."
 - Present: role, main stack (AWS, GCP, Kubernetes, Terraform), scale of the systems.
 - Past: 1–2 key achievements with numbers.
-- Future: why this role (AI services, multi-cloud, ownership).
+- Future: why this role. Connect it to what the job description emphasizes (for example: AI services, multi-cloud, ownership).
 - `[your example: 60–90 second summary]`
 
 ### Q2. "Tell me about a difficult technical decision you made."

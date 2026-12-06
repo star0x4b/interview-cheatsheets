@@ -1,6 +1,6 @@
 # AI/ML Infrastructure Cheatsheet (Senior DevOps, AWS + GCP)
 
-This sheet covers the infrastructure that runs AI services and data pipelines. It looks at Machine Learning (ML) from the platform side: Graphics Processing Units (GPUs), serving, cost, storage, pipelines and observability. It is for a DevOps interview where the company runs AI workloads on Google Cloud Platform (GCP) and Amazon Web Services (AWS). Terms are explained in the glossary at the end.
+This sheet covers the infrastructure that runs AI services and data pipelines. It looks at Machine Learning (ML) from the platform side: Graphics Processing Units (GPUs), serving, cost, storage, pipelines and observability. It is for DevOps interviews at companies that run AI workloads. The examples use Google Cloud Platform (GCP) and Amazon Web Services (AWS). Terms are explained in the glossary at the end.
 
 ---
 

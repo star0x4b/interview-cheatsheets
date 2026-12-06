@@ -1,6 +1,6 @@
 # Terraform Interview Cheatsheet (Senior DevOps, Multi-Cloud)
 
-This sheet covers advanced Terraform for a Senior DevOps interview. It focuses on reusable modules, state management and one codebase for Amazon Web Services (AWS), Google Cloud Platform (GCP), Cloudflare and Hetzner. Each section starts with a short explanation, then gives the details. Hard terms are in the glossary at the end.
+This sheet covers advanced Terraform for a Senior DevOps interview. It focuses on reusable modules, state management and one codebase for many providers. The examples use Amazon Web Services (AWS), Google Cloud Platform (GCP), Cloudflare and Hetzner. Each section starts with a short explanation, then gives the details. Hard terms are in the glossary at the end.
 
 Terraform is an Infrastructure as Code (IaC) tool. You write the desired infrastructure in HashiCorp Configuration Language (HCL). Terraform compares it with the real world and makes the changes.
 

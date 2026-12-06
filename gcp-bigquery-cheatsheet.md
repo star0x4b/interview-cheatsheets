@@ -553,7 +553,7 @@ resource "google_bigquery_reservation_assignment" "etl_project" {
 
 ## 14. AI Workloads: Agent Platform (Vertex AI) and GPUs
 
-The vacancy mentions AI services. Expect questions about GPU capacity, quotas and cost, not about models.
+For teams that run AI services, DevOps interviews ask about GPU capacity, quotas and cost, not about models.
 
 - **Gemini Enterprise Agent Platform** is the new name (April 2026) for **Vertex AI**. It includes model endpoints, custom training jobs, pipelines, Model Garden, and Workbench notebooks.
 - Managed endpoints are simple, but GKE gives more control and often a lower cost for steady inference.
