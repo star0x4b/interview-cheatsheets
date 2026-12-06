@@ -142,7 +142,7 @@ docker CLI ──REST over /var/run/docker.sock──► dockerd (API, BuildKit,
 |---|---|
 | **docker CLI** | Client. Sends REST calls to the daemon. `DOCKER_HOST` can point to a remote daemon. |
 | **dockerd** | Docker API, image build (BuildKit), networks, volumes, logging drivers |
-| **containerd** | Pulls and stores images, manages snapshots (layers), starts and stops containers |
+| **containerd** | Starts and stops containers. With the containerd image store, it also pulls and stores images and manages snapshots (layers). |
 | **containerd-shim** | Parent of the container process. Keeps stdio open and reports the exit code. Lets dockerd and containerd restart without killing containers. |
 | **runc** | The OCI runtime. Reads `config.json`, sets up namespaces, cgroups, mounts, then runs the process and exits. |
 
@@ -158,9 +158,35 @@ docker CLI ──REST over /var/run/docker.sock──► dockerd (API, BuildKit,
 - On a node, use `crictl` (CRI view) or `ctr -n k8s.io` (containerd view). `docker ps` shows nothing there.
 
 ### Docker Engine image store
+The **image store** is the part of Docker Engine that keeps pulled and built images on disk. It also prepares the root filesystem for each container. Docker has two image stores. They behave differently, so check which one a host uses before you debug disk or layer problems.
+
+- A **storage driver** joins the image layers into one filesystem. The classic store calls it a **graph driver**. The containerd store calls it a **snapshotter**.
+- **overlay2** is the default graph driver. It uses the kernel OverlayFS filesystem (see [section 6](#6-images-layers-and-storage)).
+
+| | Classic store | containerd image store |
+|---|---|---|
+| Who stores the images | dockerd | containerd |
+| Layer driver | Graph driver: `overlay2` (default), `btrfs`, `zfs`, `fuse-overlayfs`, `vfs` | Snapshotter: `overlayfs` (default), `stargz`, `nydus` and others |
+| Data on disk | `/var/lib/docker/overlay2` (layers), `/var/lib/docker/image` (metadata) | containerd content store (compressed blobs) plus snapshots (unpacked layers) |
+| Multi-platform images and attestations | Only one platform per image. Attestations are not kept. | Supported locally |
+| Default | Before Docker Engine 29, and on hosts upgraded from older versions | Docker Engine 29 and later, on fresh installations |
+
 - Docker Engine 29 and later uses the **containerd image store** by default on fresh installations. Upgrades keep the old store.
-- The old store uses Docker's own graph drivers (`overlay2`). The new store uses containerd snapshotters.
 - The containerd image store supports multi-platform images and attestations locally. It is not available with `userns-remap`.
+- The containerd store keeps the compressed blobs and the unpacked layers. Thus, it can use more disk space than the classic store.
+- Images do not move from one store to the other. When you change the store, the old images are not visible. They stay on disk until you change back or delete them.
+
+```bash
+docker info -f '{{ .Driver }} {{ .DriverStatus }}'
+# classic store:    overlay2 [[Backing Filesystem extfs] ...]
+# containerd store: overlayfs [[driver-type io.containerd.snapshotter.v1]]
+```
+
+To select the store, set `containerd-snapshotter` in `/etc/docker/daemon.json` (`true` = containerd store, `false` = classic store). Then restart dockerd.
+
+```json
+{ "features": { "containerd-snapshotter": true } }
+```
 
 ### Podman and Buildah
 - **Podman**: daemonless and rootless by default. The CLI is compatible with Docker (`alias docker=podman`). `conmon` is the shim.
@@ -248,7 +274,9 @@ docker history --no-trunc nginx:1.27                 # instruction and size per 
 ```
 
 ### overlay2 and copy-on-write
-OverlayFS joins directories into one view:
+OverlayFS is a Linux kernel filesystem. It joins many directories into one view. overlay2 is the Docker graph driver that uses OverlayFS (see [Docker Engine image store](#docker-engine-image-store)). The containerd `overlayfs` snapshotter uses the same kernel feature, so the rules below apply to both stores.
+
+OverlayFS joins these directories:
 
 | Directory | Role |
 |---|---|
@@ -780,7 +808,9 @@ Run `docker system df -v`. Look for old images, build cache, large container lay
 - **Distroless**: base images with only the app runtime. No shell and no package manager.
 - **diffID**: the digest of an uncompressed layer tar.
 - **eStargz**: a seekable gzip layer format for lazy loading.
+- **Graph driver (storage driver)**: the classic Docker component that joins image layers into one filesystem. The default is overlay2.
 - **Image index / manifest list**: a list of manifests, one per platform.
+- **Image store**: the part of Docker Engine that keeps images on disk. It is the classic store (graph drivers) or the containerd image store (snapshotters).
 - **Lazy loading (image streaming)**: the container starts before the full image download ends. The snapshotter fetches files on demand.
 - **Manifest**: JSON that lists the config and layers of one image for one platform.
 - **musl**: a small C library used by Alpine. It is not fully compatible with glibc.
