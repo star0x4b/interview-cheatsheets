@@ -1,6 +1,6 @@
 # AI/ML Infrastructure Cheatsheet (Senior DevOps, AWS + GCP)
 
-This sheet covers the infrastructure that runs AI services and data pipelines. It looks at Machine Learning (ML) from the platform side: Graphics Processing Units (GPUs), serving, cost, storage, pipelines and observability. It is for DevOps interviews at companies that run AI workloads. The examples use Google Cloud Platform (GCP) and Amazon Web Services (AWS). Terms are explained in the glossary at the end.
+This sheet covers the infrastructure that runs AI services and data pipelines. It looks at Machine Learning (ML) from the platform side: Graphics Processing Units (GPUs), serving, cost, storage, pipelines and observability. It is for DevOps interviews at companies that run AI workloads. The examples use Google Cloud Platform (GCP) and Amazon Web Services (AWS). Terms are explained in the glossary at the end. AI agents (runtimes, tools, sandboxes) are in [ai-agents-infrastructure-cheatsheet.md](ai-agents-infrastructure-cheatsheet.md).
 
 ---
 
@@ -374,6 +374,7 @@ A gateway is a proxy between apps and LLM providers. Examples: LiteLLM, Cloudfla
 - Use provider prompt caching for long, repeated system prompts.
 - Use batch APIs for work that is not urgent. They are cheaper.
 - Set budget alerts per team. Review the top spenders every week.
+- For agents, also limit steps, tokens and cost per run. See [ai-agents-infrastructure-cheatsheet.md](ai-agents-infrastructure-cheatsheet.md#11-limits-scaling-and-cost).
 
 ---
 
@@ -459,7 +460,7 @@ AI systems handle sensitive data and expensive models. Apply normal cloud securi
 - **Network**: model servers are internal. Use private endpoints (Virtual Private Cloud (VPC) endpoints, Private Service Connect) to reach managed AI APIs.
 - **Supply chain**: scan model server images. Download models only from trusted sources. Prefer `safetensors` to pickle files, because pickle can run code on load.
 - **Model artifacts**: models are intellectual property. Encrypt with KMS (Key Management Service). Log access.
-- **Prompt injection**: this is an app-level risk. The platform can help with gateway policies and output filters.
+- **Prompt injection**: this is an app-level risk. The platform can help with gateway policies and output filters. For agents with tools, see [ai-agents-infrastructure-cheatsheet.md](ai-agents-infrastructure-cheatsheet.md#9-security).
 
 ---
 

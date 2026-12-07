@@ -228,6 +228,170 @@ Google Kubernetes Engine (GKE) is managed Kubernetes. Most EKS knowledge transfe
 - **Dataplane V2**: eBPF data plane (based on Cilium) with built-in NetworkPolicy.
 - **Workload Identity Federation for GKE**: the GKE equivalent of IRSA. Pods get Google tokens from the GKE metadata server.
 
+### From the Internet to a Pod on GKE (the full path)
+This is the GKE version of the general path in [kubernetes-interview-cheatsheet.md](kubernetes-interview-cheatsheet.md#from-the-internet-to-a-pod-the-full-path). On GKE, Google Cloud Load Balancing does most of the hops. Know which object creates each resource and which setting can block traffic.
+
+```
+Client → Cloud DNS → anycast IP on the Google Front End (optional: Cloud Armor, Cloud CDN) → Application Load Balancer → NEG with pod IPs → pod
+Client → regional IP → passthrough Network Load Balancer → node → pod          (Service type: LoadBalancer)
+```
+
+| Hop | What happens on GKE | Who creates it | What can block it |
+|---|---|---|---|
+| 1. DNS | A Cloud DNS A record points `app.example.com` to the load balancer IP. Reserve a static IP, so the address does not change when you re-create the Ingress or Gateway. | You, or ExternalDNS | Record points to an old IP |
+| 2. Edge | A global Application Load Balancer runs on the Google Front End (GFE): one anycast IP for all regions. Cloud Armor (web application firewall (WAF) and distributed denial-of-service (DDoS) rules), Cloud CDN and Identity-Aware Proxy (IAP) attach here. | You, through BackendConfig (Ingress) or GCPBackendPolicy (Gateway) | Cloud Armor rules |
+| 3. Load balancer | **Ingress** (`gce`) creates a classic Application Load Balancer. **Gateway** creates the newer Application Load Balancers (global, regional or internal). **`Service type: LoadBalancer`** creates a regional passthrough Network Load Balancer (Layer 4). Transport Layer Security (TLS) ends at the Application Load Balancer. | The GKE Ingress controller, the GKE Gateway controller, or the GKE service controller. All are managed by Google. | Certificate not active. Regional and internal Application Load Balancers need a proxy-only subnet. |
+| 4. Firewall | Health checks come from `35.191.0.0/16` and `130.211.0.0/22`. GKE creates the firewall rules for them. | GKE | Firewall policies with higher priority that deny these ranges |
+| 5. Backends | **Container-native load balancing**: the load balancer sends traffic to a network endpoint group (NEG) of pod IPs. It is the default for Ingress and Gateway on VPC-native clusters. **Instance groups** (older): traffic goes to a NodePort, then kube-proxy or Dataplane V2 sends it to a pod. | The NEG controller. It watches the Service endpoints. | Health check fails, wrong port |
+| 6. Pod | The app answers on `containerPort`. GKE adds the readiness gate `cloud.google.com/load-balancer-neg-ready`, so a new pod gets traffic only when its endpoint is healthy. | Kubernetes, GKE | Readiness probe fails, NetworkPolicy blocks the traffic |
+
+- The GKE Ingress controller selects an Ingress by the annotation `kubernetes.io/ingress.class: gce` (or `gce-internal`). It does not use the `ingressClassName` field. Ignore the deprecation warning.
+- Gateway API is on by default in Autopilot. On Standard clusters, turn it on with `gcloud container clusters update CLUSTER --gateway-api=standard`.
+- The Application Load Balancer gives the client IP in `X-Forwarded-For`. The passthrough Network Load Balancer does not change the packets, so the pod sees the client IP with `externalTrafficPolicy: Local`.
+
+**Patterns on GKE**
+
+| Pattern | Use it for | Trade-off |
+|---|---|---|
+| GKE Ingress (`gce`) | HTTP(S) apps on a global classic Application Load Balancer | Mature, but the Ingress API is frozen. Settings are split over annotations, BackendConfig and FrontendConfig. |
+| GKE Gateway (`gke-l7-global-external-managed` and others) | New HTTP(S) setups: traffic splitting, header routing, cross-namespace routes, multi-cluster Gateways | Settings go in policy objects (HealthCheckPolicy, GCPBackendPolicy). Regional classes need a proxy-only subnet. |
+| `Service type: LoadBalancer` | TCP, UDP or gRPC services that are not HTTP. Client IP without a proxy. | Regional. No TLS termination and no Cloud Armor rules for HTTP. |
+| Passthrough load balancer in front of an in-cluster proxy | One load balancer for all apps, the same proxy setup on every cloud | You run and scale the proxy pods |
+
+**Example: GKE Ingress with a managed certificate and Cloud Armor**
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  annotations:
+    kubernetes.io/ingress.class: gce                        # GKE uses the annotation, not ingressClassName
+    kubernetes.io/ingress.global-static-ip-name: web-ip     # a reserved global static IP
+    networking.gke.io/managed-certificates: web-cert
+spec:
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: web, port: { number: 80 } } }
+---
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata: { name: web-cert }
+spec:
+  domains: [app.example.com]
+---
+# Load balancer backend settings for the Service
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata: { name: web-backend }
+spec:
+  healthCheck: { type: HTTP, requestPath: /healthz, port: 8080 }
+  securityPolicy: { name: web-armor }      # Cloud Armor policy
+  timeoutSec: 60                           # default backend timeout is 30 s
+  connectionDraining: { drainingTimeoutSec: 30 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'                  # container-native load balancing
+    cloud.google.com/backend-config: '{"default": "web-backend"}'
+spec:
+  type: ClusterIP
+  selector: { app: web }
+  ports: [{ port: 80, targetPort: 8080 }]
+```
+
+- A FrontendConfig (annotation `networking.gke.io/v1beta1.FrontendConfig`) sets the HTTPS redirect and the SSL policy.
+
+**Example: GKE Gateway**
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: public, namespace: infra }
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  addresses: [{ type: NamedAddress, value: web-ip }]
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        options: { networking.gke.io/pre-shared-certs: web-ssl-cert }   # or Certificate Manager
+      allowedRoutes: { namespaces: { from: All } }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: web, namespace: shop }
+spec:
+  parentRefs: [{ name: public, namespace: infra }]
+  hostnames: [app.example.com]
+  rules:
+    - backendRefs: [{ name: web, port: 80 }]
+---
+# Backend settings are policies that target the Service
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata: { name: web, namespace: shop }
+spec:
+  default:
+    config: { type: HTTP, httpHealthCheck: { requestPath: /healthz, port: 8080 } }
+  targetRef: { group: "", kind: Service, name: web }
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata: { name: web, namespace: shop }
+spec:
+  default: { securityPolicy: web-armor, timeoutSec: 60 }
+  targetRef: { group: "", kind: Service, name: web }
+```
+
+**Example: Layer 4 passthrough Network Load Balancer**
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-l4
+  annotations:
+    cloud.google.com/l4-rbs: "enabled"     # backend service-based load balancer
+    # networking.gke.io/load-balancer-type: "Internal"   # for an internal load balancer
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local             # keep the client IP; only nodes with ready pods get traffic
+  selector: { app: web }
+  ports: [{ port: 443, targetPort: 8443 }]
+```
+
+**Debug the GKE path**
+
+```bash
+dig +short app.example.com                                    # points to the reserved IP?
+kubectl describe ingress web                                  # Events: sync errors. Annotation ingress.kubernetes.io/backends: HEALTHY/UNHEALTHY
+kubectl describe gateway public -n infra                      # conditions Accepted and Programmed must be True
+kubectl get managedcertificate web-cert                       # must be Active; DNS must point to the IP first
+kubectl get svcneg -A                                         # NEGs that GKE created for Services
+gcloud compute backend-services list
+gcloud compute backend-services get-health BACKEND_SERVICE --global   # health per pod endpoint
+kubectl get endpointslices -l kubernetes.io/service-name=web  # empty = wrong selector or no Ready pods
+```
+
+| Symptom | Common cause |
+|---|---|
+| Ingress has no address for some minutes | Normal: the load balancer takes several minutes. If it stays empty, read the Ingress events. |
+| 502 and backends UNHEALTHY | Health check path does not return 200, wrong port, or firewall blocks `35.191.0.0/16` and `130.211.0.0/22` |
+| Random 502 errors | The app keep-alive timeout is shorter than the load balancer keep-alive (600 s). Set the app timeout longer. |
+| 504 or requests cut at 30 s | The backend service timeout is 30 s by default. Increase `timeoutSec`. |
+| Certificate stays in Provisioning | DNS does not point to the load balancer IP yet, or a Certification Authority Authorization (CAA) DNS record blocks the certificate authority |
+| The app sees the wrong client IP | Read `X-Forwarded-For` behind an Application Load Balancer. Use `externalTrafficPolicy: Local` with a passthrough load balancer. |
+
 ---
 
 ## 7. Cloud Storage (GCS)
@@ -653,6 +817,14 @@ Useful commands: `bq show --format=prettyjson my-proj:analytics.events` (partiti
 - Autopilot for spiky workloads, because you pay for pod requests, not idle nodes.
 - Check Cloud NAT and egress costs. They are often hidden in network SKUs.
 
+**9. "Walk through a request from the internet to a pod on GKE."**
+- Cloud DNS resolves the hostname to a reserved anycast IP on the Google Front End. Cloud Armor and Cloud CDN can act here.
+- The Application Load Balancer ends TLS. A GKE Ingress (`gce` annotation) or a Gateway created it.
+- With container-native load balancing, the backend is a NEG of pod IPs, so traffic goes directly to the pod. Without NEGs, it goes to a NodePort, then to a pod.
+- Firewall rules must allow the health check ranges. GKE adds a readiness gate, so only pods with healthy endpoints get traffic.
+- For non-HTTP traffic, a `LoadBalancer` Service creates a regional passthrough Network Load Balancer.
+- Details: [From the Internet to a Pod on GKE](#from-the-internet-to-a-pod-on-gke-the-full-path).
+
 ---
 
 ## 18. Glossary
@@ -661,14 +833,19 @@ Useful commands: `bq show --format=prettyjson my-proj:analytics.events` (partiti
 - **Clustering**: sorting table data by up to 4 columns so queries read fewer blocks.
 - **Commitment (BigQuery)**: a 1- or 3-year purchase of slots at a lower price.
 - **CUD (committed use discount)**: a discount for a 1- or 3-year commitment on resources or spend.
+- **Cloud Armor**: the Google Cloud web application firewall (WAF) and DDoS protection for load balancers.
+- **Container-native load balancing**: the load balancer sends traffic directly to pod IPs through NEGs.
 - **Fail-safe**: a 7-day period after time travel in which Google can still recover data.
+- **GFE (Google Front End)**: the global Google edge that runs the external Application Load Balancers.
 - **Host project / service project**: in Shared VPC, the project that owns the network and the projects that use it.
 - **INFORMATION_SCHEMA**: system views with metadata about jobs, tables and storage.
 - **KSA (Kubernetes ServiceAccount)**: the identity of a pod inside Kubernetes.
 - **MIG (Managed Instance Group)**: a group of identical VMs with autoscaling and autohealing.
+- **NEG (network endpoint group)**: a group of IP and port endpoints, for example pod IPs, that a load balancer uses as a backend.
 - **Org policy**: a constraint on resource configuration, inherited down the hierarchy.
 - **Partition pruning**: BigQuery skips partitions that the filter excludes.
 - **Private Google Access**: a subnet setting that lets VMs without external IPs reach Google APIs.
+- **Proxy-only subnet**: a subnet that regional Envoy-based load balancers use for their proxies.
 - **PSC (Private Service Connect)**: a private endpoint in your VPC for a Google or third-party service.
 - **Reservation**: a pool of BigQuery slots assigned to projects, folders or the organization.
 - **Slot**: a unit of BigQuery compute.

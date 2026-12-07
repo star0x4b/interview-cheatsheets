@@ -24,6 +24,7 @@ These sheets help you prepare for DevOps, SRE and platform engineering interview
 | Hetzner: Cloud and dedicated servers, networking, Kubernetes, connection to AWS | [hetzner-cheatsheet.md](hetzner-cheatsheet.md) |
 | FinOps and cloud cost optimization | [finops-cost-optimization-cheatsheet.md](finops-cost-optimization-cheatsheet.md) |
 | AI/ML workload infrastructure (GPUs, model serving) | [ai-ml-infrastructure-cheatsheet.md](ai-ml-infrastructure-cheatsheet.md) |
+| AI agents infrastructure: agent runtimes, MCP, A2A, sandboxes, agent identity and security | [ai-agents-infrastructure-cheatsheet.md](ai-agents-infrastructure-cheatsheet.md) |
 | CI/CD, release reliability, developer experience | [gitlab-ci-interview-cheatsheet.md](gitlab-ci-interview-cheatsheet.md), [jenkins-interview-cheatsheet.md](jenkins-interview-cheatsheet.md) |
 | OpenSearch / ELK performance | [aws-core-services-cheatsheet.md](aws-core-services-cheatsheet.md) (OpenSearch section), [observability-alerting-incident-response-cheatsheet.md](observability-alerting-incident-response-cheatsheet.md) (logs section) |
 | Kafka | [kafka-cheatsheet.md](kafka-cheatsheet.md) |

@@ -489,7 +489,7 @@ It is the standard controller. It is not a first-party EKS add-on, so install it
 - **`Ingress`** → ALB (Application Load Balancer, L7). It uses `alb.ingress.kubernetes.io/*` annotations and `IngressClass: alb`.
 - **`Service type=LoadBalancer` with annotations** → NLB (Network Load Balancer, L4). The annotation is `service.beta.kubernetes.io/aws-load-balancer-type: external`.
 - **TargetGroupBinding** CRD: refers to target groups (TGs) that already exist, for example load balancers (LBs) that CDK or Terraform manage.
-- Annotations set WAF, certificate (`aws-load-balancer-ssl-cert`), scheme, subnets and SGs.
+- Annotations set the Web Application Firewall (WAF), certificate (`aws-load-balancer-ssl-cert`), scheme, subnets and SGs.
 
 ### IP vs Instance targeting
 - **`target-type: ip`** (preferred) — registers pod IPs directly. It needs the VPC CNI and works with Fargate. Traffic does not take an extra hop through `kube-proxy`.
@@ -508,6 +508,138 @@ Gateway API is the successor to the Ingress API. These controllers support it:
 - **NLB** — for non-HTTP traffic, very low latency, keeping the source IP, and gRPC (without ALB tuning).
 - **CLB** (Classic Load Balancer) — deprecated. Do not use it.
 - **External-DNS** — copies Ingress and Service hostnames to Route 53.
+
+### From the Internet to a Pod on EKS (the full path)
+This is the EKS version of the general path in [kubernetes-interview-cheatsheet.md](kubernetes-interview-cheatsheet.md#from-the-internet-to-a-pod-the-full-path). On EKS, AWS resources do most of the hops. Know which controller creates each resource and which AWS setting can block traffic.
+
+```
+Client → Route 53 → (optional: CloudFront, AWS WAF, Cloudflare) → ALB or NLB in public subnets → target group → pod IP (ip mode) or node NodePort → kube-proxy (instance mode) → pod
+```
+
+| Hop | What happens on EKS | Who creates it | What can block it |
+|---|---|---|---|
+| 1. DNS | A Route 53 alias record points `app.example.com` to the ALB or NLB DNS name | You, or ExternalDNS (it reads the Ingress or Service and needs IAM access to Route 53) | Wrong hosted zone, record not created |
+| 2. Edge (optional) | AWS WAF on the ALB (`alb.ingress.kubernetes.io/wafv2-acl-arn`), CloudFront or Cloudflare in front | You (Terraform, annotations) | WAF rules, origin settings |
+| 3. Load balancer | An ALB (Layer 7) from an Ingress, or an NLB (Layer 4) from a Service. TLS ends here with an AWS Certificate Manager (ACM) certificate. | The AWS Load Balancer Controller, or the built-in controller in Auto Mode | No subnets with the `kubernetes.io/role/elb` tag (an ALB needs subnets in at least two AZs). Missing IAM permissions for the controller. |
+| 4. Security groups | The load balancer security group must reach the node or pod security group on the target port | The controller adds the inbound rules | Custom security groups without the rule. Security Groups for Pods with a wrong pod security group. |
+| 5. Target group | **ip mode**: the targets are pod IPs. The VPC CNI gives pods real VPC IPs, so the load balancer sends traffic directly to the pod. **instance mode**: the targets are nodes. Traffic goes to a NodePort, then kube-proxy sends it to a pod. | The controller. It watches EndpointSlices and registers or removes targets. | Failed health check (wrong path or port), target not registered |
+| 6. Pod | The app answers on `containerPort`. Only healthy targets get traffic. | Kubernetes | Readiness probe fails, NetworkPolicy blocks the traffic |
+
+- Most EKS clusters use **ip mode**. It removes the NodePort hop, works with Fargate, and keeps the client IP more easily.
+- In **instance mode**, the backend Service must be `NodePort` or `LoadBalancer`. In ip mode, `ClusterIP` is enough.
+- The ALB adds the client IP in `X-Forwarded-For`. For the NLB client IP rules, see the "Client IP on a Network Load Balancer" item in section 7.
+
+**Patterns on EKS**
+
+| Pattern | Use it for | Trade-off |
+|---|---|---|
+| ALB from an Ingress | HTTP(S) apps: host and path routing, ACM certificates, AWS WAF | Each Ingress makes a new ALB unless you use an IngressGroup (`group.name`) to share one ALB |
+| NLB from a `Service type: LoadBalancer` | TCP, UDP, TLS, gRPC, static IPs (one Elastic IP per AZ), very low latency | One NLB per Service. No host or path routing. |
+| NLB in front of an in-cluster proxy (Envoy Gateway, Traefik, Istio gateway) | One NLB for all apps. The proxy does Layer 7 routing with Gateway API. Same setup on every cloud. | You run and scale the proxy pods. One more hop. |
+| Gateway API with the AWS Load Balancer Controller | Gateway and HTTPRoute objects that create an ALB or NLB | Newer. Check which features the controller version supports. |
+| EKS Auto Mode | The same Ingress and Service objects. AWS runs the load balancer controller for you. | Different class names (see below). Fewer settings than the self-installed controller. |
+
+- If the AWS Load Balancer Controller is installed, its webhook sets `loadBalancerClass: service.k8s.aws/nlb` on new `LoadBalancer` Services by default. Then the controller creates an NLB and not a Classic Load Balancer. Helm value `enableServiceMutatorWebhook: false` turns this off.
+- The AWS Gateway API Controller uses VPC Lattice. It connects services between VPCs and clusters, not internet users. See section 8.
+
+**Example: ALB from an Ingress (AWS Load Balancer Controller)**
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing      # or internal
+    alb.ingress.kubernetes.io/target-type: ip              # pod IPs as targets
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:eu-central-1:111122223333:certificate/abcd-1234
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    alb.ingress.kubernetes.io/group.name: public           # share one ALB with other Ingresses
+spec:
+  ingressClassName: alb
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: web, port: { number: 80 } } }   # a ClusterIP Service is enough in ip mode
+```
+
+**Example: NLB from a Service (AWS Load Balancer Controller)**
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nlb
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: external
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+spec:
+  type: LoadBalancer
+  selector: { app: web }
+  ports: [{ port: 443, targetPort: 8443 }]
+```
+
+**Example: EKS Auto Mode**
+
+```yaml
+# ALB: the IngressClass points to the Auto Mode controller. Settings go in IngressClassParams, not in IngressClass annotations.
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata: { name: alb }
+spec:
+  scheme: internet-facing
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata: { name: alb }
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters: { apiGroup: eks.amazonaws.com, kind: IngressClassParams, name: alb }
+---
+# NLB: eks.amazonaws.com/nlb is the default class in Auto Mode, so you can leave it out
+apiVersion: v1
+kind: Service
+metadata: { name: web-nlb }
+spec:
+  type: LoadBalancer
+  loadBalancerClass: eks.amazonaws.com/nlb
+  selector: { app: web }
+  ports: [{ port: 443, targetPort: 8443 }]
+```
+
+**Rolling updates without errors (ip mode)**
+- The ALB can send traffic to a new pod before its target is healthy, or to an old pod after it stops. This causes 502 and 503 errors during a deploy.
+- Label the namespace with `elbv2.k8s.aws/pod-readiness-gate-inject=enabled`. Then the controller adds a readiness gate. A new pod becomes Ready only when its target is healthy in the target group.
+- Add a `preStop` sleep (for example 15–30 s) so the pod keeps serving while the load balancer removes it.
+- Decrease the deregistration delay (default 300 s) with `alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30`. Keep `terminationGracePeriodSeconds` longer than the `preStop` sleep plus the app shutdown time.
+
+**Debug the EKS path**
+
+```bash
+dig +short app.example.com                                    # points to the ALB/NLB DNS name?
+kubectl get ingress web -o wide                               # ADDRESS empty = the controller did not create the ALB
+kubectl describe ingress web                                  # Events: subnet discovery, IAM or certificate errors
+kubectl logs -n kube-system deploy/aws-load-balancer-controller
+kubectl get targetgroupbindings -A                            # one binding per Service backend
+aws elbv2 describe-target-health --target-group-arn <arn>     # unhealthy reason: health check path, port, security group
+kubectl get endpointslices -l kubernetes.io/service-name=web  # empty = wrong selector or no Ready pods
+```
+
+| Symptom | Common cause |
+|---|---|
+| Ingress has no ADDRESS | Controller not installed, wrong `ingressClassName`, missing IAM permissions, no tagged subnets |
+| All targets unhealthy | Wrong health check path or port, security group does not allow the load balancer, app listens on `127.0.0.1` |
+| 502 Bad Gateway | The pod closed the connection. Often the app keep-alive timeout is shorter than the ALB idle timeout (60 s default). Also during deploys without the readiness gate. |
+| 503 Service Unavailable | No healthy targets, or no rule matches the request |
+| 504 Gateway Timeout | The app is slower than the ALB idle timeout, or a security group drops the traffic |
+| The app sees the wrong client IP | Read `X-Forwarded-For` behind an ALB. For an NLB, see the client IP item in section 7. |
+
 
 ## 10. Storage
 A Container Storage Interface (CSI) driver connects Kubernetes to an AWS storage service. A StorageClass tells Kubernetes which driver and settings to use for a new volume. Each storage type has different rules for AZs and sharing.
@@ -971,6 +1103,14 @@ Long term:
 - Size the subnets correctly in the cluster design (a `/19` minimum per AZ).
 - Use fewer, larger nodes (prefix delegation with bigger instance types, 110 pod cap).
 - Plan IPAM and CIDR growth before launch.
+
+**Q: Walk through a request from the internet to a pod on EKS.**
+- Route 53 resolves the hostname to an ALB or NLB. ExternalDNS often creates the record.
+- The AWS Load Balancer Controller created that load balancer from an Ingress (ALB) or a `LoadBalancer` Service (NLB), in subnets tagged `kubernetes.io/role/elb`.
+- TLS ends at the load balancer with an ACM certificate. AWS WAF can filter requests on the ALB.
+- In ip mode, the target group holds pod IPs from the VPC CNI, so traffic goes directly to the pod. In instance mode, it goes to a NodePort, then kube-proxy sends it to a pod.
+- Security groups must allow the load balancer to reach the targets. Only Ready pods with healthy targets get traffic.
+- Debug in the same order. Details: [From the Internet to a Pod on EKS](#from-the-internet-to-a-pod-on-eks-the-full-path).
 
 **Q: How does the AWS Load Balancer Controller work internally?**
 - It runs as a Deployment in `kube-system` (or a custom namespace) with IRSA or Pod Identity.

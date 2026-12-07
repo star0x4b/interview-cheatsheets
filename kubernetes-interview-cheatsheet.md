@@ -158,6 +158,152 @@ Kubernetes gives each pod an IP address. Services give a stable address in front
 ### Ingress
 - Ingress routes Layer 7 HTTP(S) traffic. It needs an **Ingress Controller** (nginx, Traefik, HAProxy, ALB, Contour). `IngressClass` selects the controller.
 - **Gateway API** replaces Ingress. It splits roles (GatewayClass / Gateway / HTTPRoute). It has better routing and can reference objects in other namespaces.
+- The community **ingress-nginx** controller is retired. It got no releases or security fixes after March 2026. The project recommends Gateway API. The F5 NGINX Ingress Controller is a different, separate product.
+
+### From the Internet to a Pod (the full path)
+A common interview question is how a user on the internet reaches an app in Kubernetes. A good answer names each hop, the object that controls it, and who creates that object. When the app is not reachable, you check the same hops in order.
+
+```
+Client → DNS → cloud load balancer → (node → kube-proxy) or pod IP → Ingress controller / Gateway pods → Service → EndpointSlice → app pod
+```
+
+| Hop | What happens | Kubernetes object | Who creates the real resource |
+|---|---|---|---|
+| 1. DNS | `app.example.com` resolves to the load balancer IP or hostname | Ingress / Gateway / Service (address in `status`) | You, or **external-dns**, which reads the address and writes the DNS record |
+| 2. Cloud load balancer | Takes public traffic. Layer 4 (TCP/UDP) or Layer 7 (HTTP). TLS can end here. | `Service type: LoadBalancer`, Ingress, or Gateway | The cloud-controller-manager (for a Service) or a load balancer controller (for example the AWS Load Balancer Controller or the GKE Gateway controller) |
+| 3. Into the cluster | **Instance mode**: the load balancer sends to a NodePort on a node. kube-proxy then sends the packet to a pod (maybe on another node). **IP mode**: the load balancer sends directly to pod IPs. | Service annotations | IP mode needs pod IPs that the cloud network can route (AWS VPC CNI, GKE VPC-native) |
+| 4. Layer 7 routing | A proxy matches the host and path. It ends TLS and picks the backend Service. | Ingress + IngressClass, or Gateway + HTTPRoute | The Ingress controller or Gateway controller. The proxy runs as pods (Envoy, Traefik, HAProxy, NGINX), or the cloud load balancer is the proxy (ALB, Google Cloud load balancer). |
+| 5. Service | Stable name and port in front of the pods. Its selector finds the pods. | Service (`ClusterIP`) | Kubernetes |
+| 6. EndpointSlice | The list of **Ready** pod IPs and ports for the Service | EndpointSlice | The EndpointSlice controller |
+| 7. Pod | The app listens on `containerPort`. The readiness probe decides if the pod gets traffic. | Deployment / Pod | Kubernetes |
+
+- Most Ingress and Gateway proxies read the EndpointSlices and send traffic **directly to pod IPs**. They do not use the Service ClusterIP and kube-proxy.
+- A NetworkPolicy must allow traffic from the proxy pods (or from the load balancer IP ranges in IP mode) to the app pods.
+- TLS can end at the cloud load balancer, at the proxy, or at the pod. Each extra TLS hop gives more security and more certificate work.
+
+**Patterns: how to expose an app**
+
+| Pattern | Use it for | Trade-off |
+|---|---|---|
+| `Service type: LoadBalancer` only | TCP, UDP or gRPC services that are not HTTP. One app, one load balancer. | Simple. One cloud load balancer per Service costs money. No host or path routing. |
+| Ingress + Ingress controller | Many HTTP apps behind one load balancer, with host and path routing | The Ingress API is stable but frozen. Advanced features need controller-specific annotations. |
+| Gateway API | The same as Ingress, plus header matching, traffic splitting, TCP/gRPC routes and cross-namespace routes | Newer. Features depend on the implementation. Roles are split: the platform team owns the Gateway, app teams own the routes. |
+| Cloud-native Layer 7 (AWS ALB, GKE Gateway) | No proxy pods in the cluster. The cloud load balancer routes HTTP. | Fewer moving parts, but each Ingress or Gateway can create a load balancer. Features depend on the cloud. |
+
+**Example: one app exposed four ways (only the important fields)**
+
+```yaml
+# The app: the label and the port are what the Service needs
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: web
+          image: example/web:1.4.2
+          ports: [{ containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 } }
+---
+# Internal Service: the backend for Ingress and Gateway
+apiVersion: v1
+kind: Service
+metadata: { name: web }
+spec:
+  type: ClusterIP
+  selector: { app: web }          # must match the pod labels
+  ports: [{ port: 80, targetPort: 8080 }]
+```
+
+```yaml
+# Option 1: Layer 4 load balancer directly for this Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-public
+  annotations:                    # cloud-specific; this one is for the AWS Load Balancer Controller
+    service.beta.kubernetes.io/aws-load-balancer-type: external
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local    # keep the client IP; only nodes with ready pods get traffic
+  selector: { app: web }
+  ports: [{ port: 443, targetPort: 8080 }]
+```
+
+```yaml
+# Option 2: Ingress (an Ingress controller must run in the cluster)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: web }
+spec:
+  ingressClassName: traefik       # selects the controller
+  tls: [{ hosts: [app.example.com], secretName: web-tls }]
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: web, port: { number: 80 } } }
+```
+
+```yaml
+# Option 3: Gateway API. The platform team owns the Gateway.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: public, namespace: infra }
+spec:
+  gatewayClassName: envoy         # selects the implementation
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.example.com"
+      tls: { certificateRefs: [{ name: wildcard-tls }] }
+      allowedRoutes: { namespaces: { from: All } }
+---
+# The app team owns the route, in its own namespace
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: web, namespace: shop }
+spec:
+  parentRefs: [{ name: public, namespace: infra }]
+  hostnames: [app.example.com]
+  rules:
+    - matches: [{ path: { type: PathPrefix, value: / } }]
+      backendRefs: [{ name: web, port: 80 }]
+```
+
+Option 4 (cloud-native Layer 7) uses the same Ingress or Gateway objects. Only the class changes, for example `ingressClassName: alb` on EKS or `gatewayClassName: gke-l7-global-external-managed` on GKE.
+
+**Client IP and extra hops**
+- In instance mode with `externalTrafficPolicy: Cluster` (the default), a node can send the packet to a pod on another node. kube-proxy does SNAT, so the pod sees a node IP, not the client IP.
+- `externalTrafficPolicy: Local` keeps the client IP and removes the extra hop. The load balancer uses `healthCheckNodePort` to send traffic only to nodes with ready pods. Load can be uneven.
+- IP mode removes the NodePort hop completely.
+- A Layer 7 proxy gives the client IP in the `X-Forwarded-For` header. A Layer 4 load balancer can give it with Proxy Protocol.
+
+**Debug the path hop by hop**
+
+```bash
+dig +short app.example.com                                   # 1. DNS points to the load balancer?
+kubectl get svc,ingress,gateway,httproute -A                 # 2. ADDRESS / EXTERNAL-IP set? "<pending>" = no controller or a cloud error
+kubectl describe ingress web                                 #    Events show controller errors
+kubectl get httproute web -n shop -o yaml                    #    status.parents: Accepted and ResolvedRefs must be True
+curl -v --resolve app.example.com:443:<lb-ip> https://app.example.com/   # 3. load balancer → proxy
+kubectl logs -n <controller-ns> deploy/<controller>          # 4. proxy errors: 404 = no route, 503 = no ready endpoints
+kubectl get endpointslices -l kubernetes.io/service-name=web # 5–6. empty = wrong selector or no Ready pods
+kubectl port-forward deploy/web 8080:8080                    # 7. does the app itself answer?
+```
+
+- Also check the cloud side: load balancer target health, security groups or firewall rules, and NetworkPolicy.
+- The EKS version of this path is in [aws-eks-cheatsheet.md](aws-eks-cheatsheet.md#from-the-internet-to-a-pod-on-eks-the-full-path). The GKE version is in [gcp-bigquery-cheatsheet.md](gcp-bigquery-cheatsheet.md#from-the-internet-to-a-pod-on-gke-the-full-path). Edge services in front of the load balancer are in [cloudflare-cheatsheet.md](cloudflare-cheatsheet.md).
+
 
 ### NetworkPolicy
 - By default, all pods can talk to all pods. When a policy selects a pod, all traffic that the policy does not allow is denied for that pod.
@@ -337,6 +483,13 @@ kubectl auth can-i <verb> <resource> --as=<user>                   # RBAC test
 7. The kubelet runs probes and updates PodStatus.
 8. The EndpointSlice controller adds the pod IP to matching Services. kube-proxy updates the data plane.
 
+### "How does a user on the internet reach my app?"
+- DNS points `app.example.com` to a cloud load balancer. A Service of type LoadBalancer, an Ingress or a Gateway created it.
+- The load balancer sends traffic to a NodePort (instance mode) or directly to pod IPs (IP mode).
+- For HTTP, an Ingress controller or Gateway proxy matches the host and path, ends TLS and picks a Service.
+- The Service selector and EndpointSlices give the Ready pod IPs. The proxy usually sends to those pod IPs directly.
+- When it fails, check each hop in order: DNS, load balancer address and target health, proxy logs, EndpointSlices, then the pod. See [From the Internet to a Pod](#from-the-internet-to-a-pod-the-full-path).
+
 ### "How is a Service actually implemented?"
 - A Service is not a process. It is a stable virtual IP plus a selector.
 - The EndpointSlice controller watches pods that match the selector. It writes EndpointSlice objects.
@@ -440,6 +593,10 @@ kubectl cp <pod>:/path/in/pod ./local -c <container>
 - **Ephemeral containers**: temporary containers that you add to a running pod for debugging (`kubectl debug`).
 - **Downward API**: gives pod metadata (name, namespace, labels, resources) to the container through environment variables or a volume.
 - **DNAT**: Destination NAT. It changes the destination IP of a packet.
+- **external-dns**: a controller that creates DNS records from the addresses of Services, Ingresses and Gateways.
+- **Gateway API**: the newer Kubernetes routing API (GatewayClass, Gateway, HTTPRoute). It replaces Ingress for new features.
+- **Ingress controller**: the component that reads Ingress objects and configures a proxy or a cloud load balancer.
+- **SNAT**: Source NAT. It changes the source IP of a packet, so the reply comes back through the same node.
 - **PDB (PodDisruptionBudget)**: the minimum number of pods that must stay up during voluntary disruptions, such as a drain.
 - **PSI**: Pressure Stall Information. A Linux kernel signal that shows how long tasks wait for CPU, memory or I/O.
 - **Quorum**: the majority of members that must agree before etcd accepts a write.
